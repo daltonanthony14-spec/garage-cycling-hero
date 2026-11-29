@@ -404,6 +404,16 @@ function trackAt(s){
 let minH = 1e9, maxH = -1e9, climb = 0, meanH = 0;
 for (let k = 0; k < NT; k++){ minH = Math.min(minH, TH[k]); maxH = Math.max(maxH, TH[k]); meanH += TH[k]/NT; const d = TH[(k+1)%NT]-TH[k]; if (d > 0) climb += d; }
 let maxGrade = 0; for (let k = 0; k < 2000; k++) maxGrade = Math.max(maxGrade, gS(k/2000*L));
+/* MTB: the climb from the trailhead (s = 0) to the summit is the gravel forest road Tony rides (from his Nov 28 2026
+   ride videos): ~5 m wide, two wheel tracks with a grass strip between them. Only the descent is singletrack.
+   The shared approach at the end of the loop is the same road. */
+const ROAD_END = MTB ? (() => { let hi = 0; for (let k = 0; k < NT; k++) if (TH[k] > TH[hi]) hi = k; return hi*DS; })() : 0;
+const onFR = s => { if (!MTB) return false; s = wrapS(s); return s <= ROAD_END + 40 || s >= L - 560; };
+const FR_HW = 2.5;   // half width of the road surface (m)
+const CUT = [2600, 3050];   // clearcut with young replanted firs and open sky (around clip 202925, km 2.9)
+const CUTP = []; if (MTB) for (let s = CUT[0]; s <= CUT[1]; s += 15){ const k = Math.round(s/DS) % NT; CUTP.push(TX[k], TZ[k]); }
+const inCut = (x, z, r) => { for (let i = 0; i < CUTP.length; i += 2){ const dx = x - CUTP[i], dz = z - CUTP[i+1]; if (dx*dx + dz*dz < r*r) return true; } return false; };
+const frClear = () => onFR(Q_S) ? FR_HW + 0.4 : 0;   // extra clearance for the last roadQuery() hit when it is on the road
 const WATER = MTB ? -100 : minH - 16;          // MTB: no lake, the river sits far below the trail
 const FOG_BASE = MTB ? minH - 140 : WATER;     // height the valley mist settles at
 /* MTB terrain: lidar DEM near the trail, 1/3 arc-second DEM for the surrounding hills */
@@ -484,7 +494,7 @@ function naturalMTB(x, z){
 }
 function terrainH(x, z){
   const nat = natural(x, z), d = roadQuery(x, z);
-  if (MTB){ if (d < 12) return lerp(Q_H - 0.05, nat, smooth(1.6, 12, d)); return nat; }   // trail bench cut into the slope
+  if (MTB){ if (d < 15){ const fr = onFR(Q_S); return lerp(Q_H - 0.05, nat, smooth(fr ? FR_HW + 0.7 : 1.6, fr ? 15 : 12, d)); } return nat; }   // road / trail bench cut into the slope
   if (d < 32) return lerp(Q_H - 0.06, nat, smooth(6.5, 30, d));
   return nat;
 }
@@ -630,7 +640,8 @@ function normalYAt(x, z){
 const groundMap = groundTexture();
 const COL = {
   floor: C('#3d3b26'), moss: C('#4d5c2c'), grass: C('#6d7a3a'), rock: C('#6f6e69'), rockDark: C('#4a4945'),
-  gravel: C('#857f70'), dirt: C('#5a4b37'), duff: C('#4a3b28'), cut: C('#6b6a45'), cut2: C('#5d5233'), silt: C('#3a3a2f'), snow: C('#eef3f6'), canopy: C('#26341f'), canopy2: C('#30402a'), alpine: C('#6b6d4c')
+  gravel: C('#857f70'), dirt: C('#5a4b37'), duff: C('#4a3b28'), cut: C('#6b6a45'), cut2: C('#5d5233'), silt: C('#3a3a2f'), snow: C('#eef3f6'), canopy: C('#26341f'), canopy2: C('#30402a'), alpine: C('#6b6d4c'),
+  frGrav: C('#6c6a6b'), frGravR: C('#7a6355'), verge: C('#66703a'), vergeDry: C('#9a8a5c'), vergeRust: C('#6e3e2a'), leafy: C('#7a5a28')
 };
 const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
 
@@ -648,7 +659,13 @@ function buildNearTerrain(){
     if (rk > 0){ tmpC2.copy(COL.rock).lerp(COL.rockDark, 0.5+0.5*fbm(x/12, z/12, 2)); tmpC.lerp(tmpC2, rk); }
     if (MTB){
       tmpC.lerp(COL.duff, 0.35 + 0.3*n2);                                                  // needle and leaf litter
-      if (d < 1.8) tmpC.lerp(COL.dirt, smooth(1.8, 0.6, d)*0.7);
+      if (d < 10 && onFR(Q_S)){                                                              // forest road: gravel shoulder, then a verge of grass, clover, dead grass and rusty brush
+        const rd = smooth(2300, 3400, Q_S)*(Q_S < L - 600 ? 1 : 0), n3 = fbm(x/7 + 9, z/7, 2);
+        tmpC2.copy(COL.verge).lerp(COL.vergeDry, clamp(0.5 + n3*1.4, 0, 1)); if (n2 > 0.25) tmpC2.lerp(COL.vergeRust, smooth(0.25, 0.5, n2)*0.6);
+        tmpC2.lerp(COL.leafy, 0.25*smooth(-0.1, 0.4, fbm(x/3, z/3, 2)));
+        tmpC.lerp(tmpC2, smooth(10, 4.5, d)*0.9);
+        tmpC2.copy(COL.frGrav).lerp(COL.frGravR, rd); tmpC.lerp(tmpC2, smooth(3.6, 2.7, d));
+      } else if (d < 1.8) tmpC.lerp(COL.dirt, smooth(1.8, 0.6, d)*0.7);
     } else if (d < 9){ tmpC2.copy(COL.dirt).lerp(COL.gravel, smooth(7.5, 4.6, d)); tmpC.lerp(tmpC2, smooth(9, 5.5, d)); }
     if (h < WATER + 1.5) tmpC.lerp(COL.silt, smooth(WATER + 1.5, WATER - 2, h));
     col[i*3] = tmpC.r; col[i*3+1] = tmpC.g; col[i*3+2] = tmpC.b;
@@ -796,13 +813,15 @@ const offRoad = s => MTB || onGravel(s);
 const TRUF = new Float32Array(NT), TCRR = new Float32Array(NT), TGRIP = new Float32Array(NT);
 for (let k = 0; k < NT; k++){
   const s = k*DS;
-  if (MTB){ const r = 0.55 + 0.5*clamp(0.5 + noise2(s/55, 7.7) + 0.35*noise2(s/13, 2.1), 0, 1) + 0.25*clamp(Math.abs(TG[k])*4, 0, 1);
+  if (MTB && onFR(s)){ const r = 0.4 + 0.25*clamp(0.5 + noise2(s/45, 5.1) + 0.3*noise2(s/11, 1.7), 0, 1);   // 2.4" knobbies on compact forest-road gravel
+    TRUF[k] = r; TCRR[k] = 0.0125 + 0.004*(r - 0.4); TGRIP[k] = 0.55; }
+  else if (MTB){ const r = 0.55 + 0.5*clamp(0.5 + noise2(s/55, 7.7) + 0.35*noise2(s/13, 2.1), 0, 1) + 0.25*clamp(Math.abs(TG[k])*4, 0, 1);
     TRUF[k] = r; TCRR[k] = 0.016 + 0.010*r; TGRIP[k] = 0.6 - 0.12*(r - 0.55); }
   else if (onGravel(s)){ const r = 0.5 + 0.25*clamp(0.5 + noise2(s/40, 3.3), 0, 1); TRUF[k] = r; TCRR[k] = 0.0105 + 0.004*(r - 0.5); TGRIP[k] = 0.5; }
   else { TRUF[k] = 0.13; TCRR[k] = 0.0068; TGRIP[k] = 0.7; }
 }
 const surfAt = s => { const k = Math.floor(wrapS(s)/DS) % NT; return { crr: TCRR[k], rough: TRUF[k], grip: TGRIP[k] }; };
-const surfName = s => { if (!MTB) return onGravel(s) ? 'Gravel' : 'Tarmac'; const r = arrAt(TRUF, s); return r > 1.05 ? 'Roots, rock' : r > 0.8 ? 'Dirt, rooty' : 'Dirt, packed'; };
+const surfName = s => { if (!MTB) return onGravel(s) ? 'Gravel' : 'Tarmac'; if (onFR(s)) return 'Gravel road'; const r = arrAt(TRUF, s); return r > 1.05 ? 'Roots, rock' : r > 0.8 ? 'Dirt, rooty' : 'Dirt, packed'; };
 // signed curvature (1/m) of the line, smoothed over ~±8 m so the lean does not twitch on GPS noise
 const KAP = new Float32Array(NT);
 { const raw = new Float32Array(NT), hw = Math.max(2, Math.round(8/DS));
@@ -1030,7 +1049,7 @@ function buildTrail(){
       uv[q*2] = (o + TRAIL_W/2)/TRAIL_W; uv[q*2+1] = v;
       const wet = smooth(0.15, 0.5, fbm(s/40 + 7, o/3, 3)), tone = (1 - 0.22*wet)*(0.92 + 0.16*noise2(s/14, o/2));
       col[q*3] = tone; col[q*3+1] = tone*(1 - 0.03*wet); col[q*3+2] = tone*(1 - 0.05*wet);
-      if (k < n-1 && c < nc-1 && !dup[i]){ const a = k*nc + c, b = a + nc; idx.push(a, b, a+1, a+1, b, b+1); }
+      if (k < n-1 && c < nc-1 && !dup[i] && !onFR((k + 0.5)*DS)){ const a = k*nc + c, b = a + nc; idx.push(a, b, a+1, a+1, b, b+1); }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -1038,6 +1057,90 @@ function buildTrail(){
   g.computeVertexNormals();
   const nr = g.attributes.normal.array; if (nr[(nc >> 1)*3 + 1] < 0){ const ix = g.index.array; for (let i = 0; i < ix.length; i += 3){ const t = ix[i+1]; ix[i+1] = ix[i+2]; ix[i+2] = t; } g.computeVertexNormals(); }
   const m = new THREE.MeshStandardMaterial({ ...trailTextures(), vertexColors: true, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.3, 1.3), envMapIntensity: 0.55, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; scene.add(mesh);
+}
+
+/* ---------- MTB forest road (the climb): 6 m wide x 24 m long tile, from Tony's Nov 28 ride videos ----------
+   Grey river-rock gravel, two packed wheel tracks, a grass / moss strip down the middle that comes and goes,
+   loose stones toward the edges, grass creeping in, and yellow alder / maple leaves everywhere. */
+const FR_W = 6, FR_TILE = 24;
+function forestRoadTextures(){
+  const W = 512, H = 2048, N = W*H, mx = W/FR_W, rr = mulberry32(112826);
+  const alb = new Float32Array(N*3), hgt = new Float32Array(N), rough = new Float32Array(N), alpha = new Float32Array(N);
+  const tn = (cx, cy = cx) => { const g = new Float32Array(cx*cy).map(() => rr()); return (u, v) => { const x = u*cx, y = v*cy, ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx*fx*(3-2*fx), sy = fy*fy*(3-2*fy), x0 = ((ix % cx) + cx) % cx, x1 = (x0 + 1) % cx, y0 = ((iy % cy) + cy) % cy, y1 = (y0 + 1) % cy; return lerp(lerp(g[y0*cx+x0], g[y0*cx+x1], sx), lerp(g[y1*cx+x0], g[y1*cx+x1], sx), sy); }; };
+  const nA = tn(2, 16), nB = tn(8, 64), nC = tn(32, 256), nD = tn(128, 1024);
+  const xm = x => x/mx - FR_W/2;
+  const px = (x, y) => ((Math.round(y) % H) + H) % H * W + clamp(Math.round(x), 0, W - 1);
+  for (let y = 0; y < H; y++){
+    const v = y/H, wob = (nA(0.5, v) - 0.5)*0.5, strip = smooth(0.35, 0.62, nA(0.2, v + 0.3));   // the line and the centre strip wander along the tile
+    for (let x = 0; x < W; x++){
+      const i = y*W + x, u = x/W, m = xm(x) - wob, am = Math.abs(m);
+      const n1 = nB(u, v), n2 = nC(u, v), n3 = nD(u, v);
+      const track = smooth(0.42 + (n1 - 0.5)*0.2, 0.12, Math.abs(am - 0.85));                     // packed wheel tracks
+      const loose = clamp(1 - track*1.3, 0, 1)*(0.55 + 0.45*n2);
+      let t = 0.19 + (n1 - 0.5)*0.035 + (n3 - 0.5)*0.05 - track*0.025;
+      let r = t*0.99, g = t*0.98, b = t*1.02, h = 0.5 + (n3 - 0.5)*0.35 - track*0.12, ro = 0.93 - track*0.08;
+      const peb = rr();
+      if (peb > 1 - 0.3*loose - 0.03){ const k = rr(), tone = k < 0.4 ? 0.27 + rr()*0.09 : k < 0.8 ? 0.11 + rr()*0.05 : 0.2 + rr()*0.04; r = tone*(1 + (rr() - 0.5)*0.08); g = tone; b = tone*(1.02 + (rr() - 0.5)*0.06); h += 0.35 + rr()*0.25; }
+      // grass / moss strip between the tracks
+      const cs = smooth(0.32 + (n1 - 0.5)*0.2, 0.1, am)*strip*smooth(0.3, 0.55, n2 + (n1 - 0.5)*0.4);
+      if (cs > 0){ const dry = n3 > 0.55; r = lerp(r, dry ? 0.24 : 0.085, cs); g = lerp(g, dry ? 0.21 : 0.115, cs); b = lerp(b, dry ? 0.12 : 0.045, cs); h += cs*0.2; ro = lerp(ro, 0.97, cs); }
+      // grass and clover creeping in from the edges
+      const eg = smooth(1.9 + (n1 - 0.5)*0.5, 2.6, am)*smooth(0.25, 0.6, n2 + 0.1);
+      if (eg > 0){ const dry = nB(u*3 + 2, v) > 0.5; r = lerp(r, dry ? 0.27 : 0.07, eg); g = lerp(g, dry ? 0.23 : 0.11, eg); b = lerp(b, dry ? 0.13 : 0.04, eg); h += eg*0.15; ro = lerp(ro, 0.97, eg); }
+      alb[i*3] = r; alb[i*3+1] = g; alb[i*3+2] = b; hgt[i] = h; rough[i] = ro;
+      alpha[i] = clamp(1 - (am - (2.55 + (nB(u*1.7, v) - 0.5)*0.35))/0.35, 0, 1)*0.8 + rr()*0.2 + (n3 - 0.5)*0.35;
+    }
+  }
+  // fallen leaves: alder and bigleaf maple, yellow to rust, thicker on the edges and the centre strip
+  for (let k = 0; k < 2200; k++){
+    const x = rr()*W, y = rr()*H, am = Math.abs(xm(x)), onTrack = Math.abs(am - 0.85) < 0.3;
+    if (onTrack && rr() < 0.85) continue; if (am < 1.7 && rr() < 0.5) continue;
+    const big = rr() < 0.1, rad = big ? 4.5 + rr()*3.5 : 1.8 + rr()*2.4, q = rr(), dark = rr() < 0.45;
+    const c = q < 0.45 ? [0.42, 0.31, 0.07] : q < 0.75 ? [0.36, 0.2, 0.06] : q < 0.9 ? [0.26, 0.21, 0.1] : [0.46, 0.4, 0.16];
+    const sh = dark ? 0.55 : 1, rot = rr()*TAU, ca = Math.cos(rot), sa = Math.sin(rot);
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++){
+      const ax = dx*ca + dy*sa, ay = -dx*sa + dy*ca; if (ax*ax + ay*ay*2.2 > rad*rad) continue;
+      const i = px(x + dx, y + dy), j = 0.85 + rr()*0.3; alb[i*3] = c[0]*sh*j; alb[i*3+1] = c[1]*sh*j; alb[i*3+2] = c[2]*sh*j; hgt[i] += 0.05; rough[i] = 0.75; alpha[i] = Math.max(alpha[i], 0.9);
+    }
+  }
+  // pack
+  const toS = c => { c = clamp(c, 0, 1); return c <= 0.0031308 ? c*12.92 : 1.055*Math.pow(c, 1/2.4) - 0.055; };
+  const A = new Uint8Array(N*4), NM = new Uint8Array(N*4), R = new Uint8Array(N*4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    const i = y*W + x;
+    A[i*4] = toS(alb[i*3])*255; A[i*4+1] = toS(alb[i*3+1])*255; A[i*4+2] = toS(alb[i*3+2])*255; A[i*4+3] = clamp(alpha[i], 0, 1)*255;
+    const hl = hgt[y*W + Math.max(0, x-1)], hr = hgt[y*W + Math.min(W-1, x+1)], hu = hgt[((y+H-1) % H)*W + x], hd = hgt[((y+1) % H)*W + x];
+    let nx = (hl - hr)*2.6, ny = (hu - hd)*2.6, nz = 1; const l = Math.hypot(nx, ny, nz);
+    NM[i*4] = (nx/l*0.5 + 0.5)*255; NM[i*4+1] = (ny/l*0.5 + 0.5)*255; NM[i*4+2] = (nz/l*0.5 + 0.5)*255; NM[i*4+3] = 255;
+    const rv = clamp(rough[i], 0.05, 1)*255; R[i*4] = R[i*4+1] = R[i*4+2] = rv; R[i*4+3] = 255;
+  }
+  const mk = (data, srgb) => { const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = maxAniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  return { map: mk(A, true), normalMap: mk(NM, false), roughnessMap: mk(R, false) };
+}
+function buildForestRoad(){
+  const offs = [-3, -2.55, -2.1, -1.4, -0.85, -0.35, 0, 0.35, 0.85, 1.4, 2.1, 2.55, 3], nc = offs.length, n = NT + 1;
+  const dup = new Uint8Array(NT);   // return leg drawn on top of the way out: draw it once
+  for (let k = 0; k < NT; k++){ if (k*DS < L - 700) continue; for (let q = 0; q*DS < 700; q++) if (Math.hypot(TX[k]-TX[q], TZ[k]-TZ[q]) < 3.5){ dup[k] = 1; break; } }
+  const pos = new Float32Array(n*nc*3), uv = new Float32Array(n*nc*2), col = new Float32Array(n*nc*3), idx = [];
+  for (let k = 0; k < n; k++){
+    const i = k % NT, rx = -TDZ[i], rz = TDX[i], s = k*DS, v = s/FR_TILE;
+    const rd = s < L - 600 ? smooth(2300, 3400, s)*(0.75 + 0.25*noise2(s/300, 4.4)) : 0;   // grey river rock low down, reddish crushed rock higher up
+    for (let c = 0; c < nc; c++){
+      const o = offs[c], ao = Math.abs(o), q = k*nc + c;
+      const y = TH[i] + 0.05 + 0.04*(1 - smooth(0, 2.4, ao)) - 0.03*smooth(0.6, 0.85, ao)*smooth(1.1, 0.85, ao) - 0.06*smooth(2.4, 3, ao);   // crown, rutted tracks
+      pos[q*3] = TX[i] + rx*o; pos[q*3+1] = y; pos[q*3+2] = TZ[i] + rz*o;
+      uv[q*2] = (o + FR_W/2)/FR_W; uv[q*2+1] = v;
+      const wet = smooth(0.2, 0.55, fbm(s/50 + 3, o/2.5, 3))*(ao > 0.5 && ao < 1.2 ? 1 : 0.5), tone = (1 - 0.25*wet)*(0.93 + 0.14*noise2(s/20, o/2));
+      col[q*3] = tone*(1 + 0.3*rd); col[q*3+1] = tone*(1 - 0.02*rd); col[q*3+2] = tone*(1 - 0.24*rd);
+      if (k < n-1 && c < nc-1 && !dup[i] && onFR((k + 0.5)*DS)){ const a = k*nc + c, b = a + nc; idx.push(a, b, a+1, a+1, b, b+1); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  g.computeVertexNormals();
+  const nr = g.attributes.normal.array; if (nr[(nc >> 1)*3 + 1] < 0){ const ix = g.index.array; for (let i = 0; i < ix.length; i += 3){ const t = ix[i+1]; ix[i+1] = ix[i+2]; ix[i+2] = t; } g.computeVertexNormals(); }
+  const m = new THREE.MeshStandardMaterial({ ...forestRoadTextures(), vertexColors: true, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.25, 1.25), envMapIntensity: 0.6, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; scene.add(mesh);
 }
 
@@ -1247,14 +1350,15 @@ function buildForest(){
   const tc = new THREE.Color();
   const place = (x, z, minD) => {
     if (Math.abs(x) > NEAR_HX - 10 || Math.abs(z) > NEAR_HZ - 10) return false;
-    const d = roadQuery(x, z); if (d < minD) return false;
+    const d = roadQuery(x, z); if (d < minD + frClear()) return false; const fr = onFR(Q_S), de = fr ? d - FR_HW : d;   // de: metres from the edge of the road / trail
     const y = heightAt(x, z); if (y < WATER + 1.2) return false;
     const ny = normalYAt(x, z); if (ny < 0.62) return false;
     const dens = fbm(x/260 + 5, z/260 - 2, 3); if (dens < -0.22 && rand() < 0.85) return false; // clearings
     const si = rand() < 0.45 ? 0 : rand() < 0.55 ? 1 : 2, sp = species[si];
+    if (MTB && inCut(x, z, 110) && rand() < 0.93) return false;      // the clearcut near the top: open sky, young replants instead
     const hh = lerp(sp.h[0], sp.h[1], Math.pow(rand(), 0.8)) * (d < 40 ? 0.85 : 1) * (MTB ? 1.08 : 1);
-    const w = hh * lerp(sp.w[0], sp.w[1], rand()) * (MTB && d < 9 ? 0.55 + 0.05*d : 1);   // limbed up along the trail
-    const wC = MTB ? Math.min(w, Math.max(4, (d - 1.4)*4)) : w;
+    const w = hh * lerp(sp.w[0], sp.w[1], rand()) * (MTB && de < 9 ? 0.55 + 0.05*de : 1);   // limbed up along the trail
+    const wC = MTB ? Math.min(w, Math.max(4, (de - 1.4)*4)) : w;
     const k = 0.82 + rand()*0.3; tc.setRGB(k*(0.95 + rand()*0.1), k*(0.95 + rand()*0.12), k*(0.9 + rand()*0.1));
     sc[si].add(x, y - 0.4, z, wC, hh, rand()*TAU, tc, (rand()-0.5)*0.05);
     return true;
@@ -1262,6 +1366,13 @@ function buildForest(){
   // dense band hugging the road
   if (MTB) for (let n = 0; n < 11000; n++){ const s = rand()*L; trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = 3.6 + Math.pow(rand(), 1.5)*170; place(T.x - T.dz*off*side + (rand()-0.5)*3, T.z + T.dx*off*side + (rand()-0.5)*3, 4.2); }
   else for (let n = 0; n < 7200; n++){ const s = rand()*L; trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = 12 + Math.pow(rand(), 1.4)*230; place(T.x - T.dz*off*side + (rand()-0.5)*8, T.z + T.dx*off*side + (rand()-0.5)*8, 11); }
+  if (MTB) for (let n = 0; n < 900; n++){   // young replanted firs in the clearcut near the top of the road
+    const s = lerp(CUT[0] - 60, CUT[1] + 60, rand()); trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = FR_HW + 2.2 + Math.pow(rand(), 1.1)*110;
+    const x = T.x - T.dz*off*side + (rand()-0.5)*4, z = T.z + T.dx*off*side + (rand()-0.5)*4;
+    if (roadQuery(x, z) < FR_HW + 1.8 || normalYAt(x, z) < 0.6) continue;
+    const hh = 2.2 + Math.pow(rand(), 1.4)*6.5, k = 0.9 + rand()*0.25; tc.setRGB(k*0.95, k*1.05, k*0.9);
+    sc[0].add(x, heightAt(x, z) - 0.15, z, hh*(0.55 + rand()*0.15), hh, rand()*TAU, tc, (rand()-0.5)*0.06);
+  }
   // the rest of the valley
   for (let n = 0; n < 7000; n++) place((rand()-0.5)*(NEAR_HX*2 - 20), (rand()-0.5)*(NEAR_HZ*2 - 20), MTB ? 4.2 : 10);   // thinned ~25% so more light reaches the trail
   sc.forEach(s => s.build());
@@ -1286,12 +1397,12 @@ function buildUnderstory(){
   for (let n = 0; n < (MTB ? 16000 : 7000); n++){
     const s = rand()*L; trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = MTB ? 1.0 + Math.pow(rand(), 1.8)*55 : 6.2 + Math.pow(rand(), 1.8)*70;
     const x = T.x - T.dz*off*side, z = T.z + T.dx*off*side;
-    if (roadQuery(x, z) < (MTB ? 0.95 : 6)) continue; const y = heightAt(x, z); if (y < WATER + 0.5 || normalYAt(x, z) < 0.6) continue;
+    if (roadQuery(x, z) < (MTB ? 0.95 + frClear() : 6)) continue; const y = heightAt(x, z); if (y < WATER + 0.5 || normalYAt(x, z) < 0.6) continue;
     const k = 0.75 + rand()*0.45; tc.setRGB(k*0.95, k, k*0.85);
     const sc = 0.7 + rand()*0.9; ferns.add(x, y - 0.05, z, sc, sc*(0.8 + rand()*0.4), rand()*TAU, tc);
   }
   if (MTB) for (let n = 0; n < 9000; n++){   // sword fern carpet through the open forest floor
-    const x = (rand() - 0.5)*(NEAR_HX*2 - 40), z = (rand() - 0.5)*(NEAR_HZ*2 - 40); if (roadQuery(x, z) < 1.0 || normalYAt(x, z) < 0.6) continue;
+    const x = (rand() - 0.5)*(NEAR_HX*2 - 40), z = (rand() - 0.5)*(NEAR_HZ*2 - 40); if (roadQuery(x, z) < 1.0 + frClear() || normalYAt(x, z) < 0.6) continue;
     if (fbm(x/40 + 3, z/40, 2) < -0.1) continue; const k = 0.7 + rand()*0.4; tc.setRGB(k*0.9, k, k*0.82);
     const sc = 0.8 + rand()*0.8; ferns.add(x, heightAt(x, z) - 0.05, z, sc, sc*(0.8 + rand()*0.4), rand()*TAU, tc);
   }
@@ -1301,7 +1412,7 @@ function buildUnderstory(){
   for (let n = 0; n < 1400; n++){
     let x, z; if (n < 900){ const s = rand()*L; trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = MTB ? 1.25 + Math.pow(rand(), 1.5)*25 : 6.5 + rand()*35; x = T.x - T.dz*off*side; z = T.z + T.dx*off*side; }
     else { x = (rand()-0.5)*(NEAR_HX*2 - 100); z = (rand()-0.5)*(NEAR_HZ*2 - 100); }
-    const dr = roadQuery(x, z); if (dr < (MTB ? 1.15 : 6.3)) continue; const y = heightAt(x, z);
+    const dr = roadQuery(x, z); if (dr < (MTB ? 1.15 + frClear() : 6.3)) continue; const y = heightAt(x, z);
     const ny = normalYAt(x, z), big = (ny < 0.8 ? 1.8 : 1) * (MTB && dr < 4 ? 0.35 : 1);
     const g = 0.36 + rand()*0.12; tc.setRGB(g, g*1.02 + (rand() < 0.5 ? 0.05 : 0), g*0.95);
     const sc = (0.3 + Math.pow(rand(), 2.2)*2.2)*big; rocks.add(x, y - sc*0.25, z, sc, sc, rand()*TAU, tc, (rand()-0.5)*0.4);
@@ -1309,6 +1420,87 @@ function buildUnderstory(){
   rocks.build();
   if (MTB) buildDeadwood();
 }
+/* MTB forest road verges, from Tony's Nov 28 ride videos: red alder (white bark) and bigleaf maple, mostly bare or
+   holding yellow leaves in late November, with rusty salmonberry / blackberry / red-osier brush along the shoulders. */
+function decidGeo(leafy, seed){
+  const r = mulberry32(seed), parts = [];
+  const bark = (g, c) => paint(g, (x, y, z) => { const k = noise2(y*60 + x*40 + seed, z*40) > 0.3 ? 0.5 : 0.92 + 0.08*noise2(y*9, seed); return [c[0]*k, c[1]*k, c[2]*k]; });
+  const lean = (r() - 0.5)*0.08;
+  const trunk = new THREE.CylinderGeometry(0.0035, 0.0095, 1, 7, 6, false); trunk.translate(0, 0.5, 0);
+  { const p = trunk.attributes.position.array; for (let i = 0; i < p.length; i += 3){ const t = p[i+1]; p[i] += lean*t*t + 0.01*Math.sin(t*9 + seed); } }
+  bark(trunk, [0.5, 0.5, 0.47]); parts.push(trunk);
+  const tips = [[lean, 1, 0]];
+  const nb = 6 + Math.floor(r()*3);
+  for (let b = 0; b < nb; b++){
+    const h0 = 0.42 + 0.5*b/nb + r()*0.05, len = (0.3 - 0.17*b/nb)*(0.8 + 0.4*r()), yaw = b*2.4 + r()*0.7, up = 0.45 + r()*0.45;
+    const g = new THREE.CylinderGeometry(0.0012, 0.0032, len, 4, 1, false); g.translate(0, len/2, 0); g.rotateZ(-up); g.rotateY(yaw); g.translate(lean*h0*h0, h0, 0);
+    bark(g, [0.47, 0.45, 0.42]); parts.push(g);
+    const tx = lean*h0*h0 + Math.sin(up)*len*Math.cos(yaw), ty = h0 + Math.cos(up)*len, tz = -Math.sin(up)*len*Math.sin(yaw); tips.push([tx, ty, tz]);
+    for (let t = 0; t < 2; t++){   // twigs
+      const l2 = len*0.45, g2 = new THREE.CylinderGeometry(0.0006, 0.0012, l2, 3, 1, false); g2.translate(0, l2/2, 0); g2.rotateZ(-(up*0.5 + (r() - 0.5)*0.9)); g2.rotateY(yaw + (r() - 0.5)*1.4);
+      const f = 0.55 + r()*0.4; g2.translate(lean*h0*h0 + (tx - lean*h0*h0)*f, h0 + (ty - h0)*f, tz*f); bark(g2, [0.4, 0.38, 0.36]); parts.push(g2);
+    }
+  }
+  if (leafy){
+    const pal = [[0.62, 0.5, 0.1], [0.55, 0.46, 0.14], [0.48, 0.42, 0.13], [0.6, 0.38, 0.09]];
+    for (const [tx, ty, tz] of tips) for (let q = 0; q < 2; q++){
+      const g = new THREE.IcosahedronGeometry(1, 0), rad = 0.03 + r()*0.035; g.scale(rad, rad*0.75, rad);
+      g.translate(tx + (r() - 0.5)*0.08, ty - 0.02 + (r() - 0.5)*0.06, tz + (r() - 0.5)*0.08);
+      const c = pal[Math.floor(r()*pal.length)]; paint(g, () => c); parts.push(g);
+    }
+  }
+  const out = mergeGeos(parts); out.computeVertexNormals(); return out;
+}
+function brushTexture(seed){
+  const W = 256, H = 256, c = makeCanvas(W, H), g = c.getContext('2d'), r = mulberry32(seed);
+  g.lineCap = 'round';
+  for (let k = 0; k < 46; k++){   // canes fanning up and out from the root crown
+    let x = W/2 + (r() - 0.5)*40, y = H, a = -Math.PI/2 + (r() - 0.5)*1.9, len = 90 + r()*150, w = 1.2 + r()*2.2, v = 150 + r()*90;
+    g.strokeStyle = `rgb(${v},${v*0.92|0},${v*0.88|0})`;
+    for (let t = 0; t < len; t += 6){ const nx = x + Math.cos(a)*6, ny = y + Math.sin(a)*6; g.lineWidth = w*(1 - t/len*0.7); g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; a += (r() - 0.5)*0.25;
+      if (r() < 0.16){ const lv = 170 + r()*85; g.fillStyle = `rgb(${lv},${lv*0.95|0},${lv*0.8|0})`; g.beginPath(); g.ellipse(x + (r() - 0.5)*8, y, 3 + r()*5, 2 + r()*3, r()*3, 0, TAU); g.fill(); } }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; return t;
+}
+function brushGeo(){
+  const pos = [], uv = [], nrm = [], idx = [];
+  for (let q = 0; q < 3; q++){
+    const a = q/3*Math.PI, cx = Math.cos(a)*0.5, cz = Math.sin(a)*0.5, b = pos.length/3;
+    pos.push(-cx, 0, -cz, cx, 0, cz, -cx, 1, -cz, cx, 1, cz); uv.push(0, 0, 1, 0, 0, 1, 1, 1); nrm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+    idx.push(b, b+1, b+2, b+1, b+3, b+2, b, b+2, b+1, b+1, b+2, b+3);   // both windings, normals up: lit the same from either side
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(idx); return g;
+}
+function buildRoadside(){
+  if (!MTB) return;
+  const q = GFX === 'low' ? 0.6 : 1, tc = new THREE.Color();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, envMapIntensity: 0.45 });
+  const kinds = [decidGeo(true, 11), decidGeo(true, 23), decidGeo(false, 37), decidGeo(false, 41)].map(g => new Scatter(g, mat, { chunk: 250, cast: true }));
+  const spot = (minE, spread, pw) => {
+    const s = rand() < 0.97 ? rand()*(ROAD_END + 30) : L - rand()*560; trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = FR_HW + minE + Math.pow(rand(), pw)*spread;
+    const x = T.x - T.dz*off*side + (rand() - 0.5)*2, z = T.z + T.dx*off*side + (rand() - 0.5)*2;
+    if (Math.abs(x) > NEAR_HX - 10 || Math.abs(z) > NEAR_HZ - 10) return null;
+    if (roadQuery(x, z) < FR_HW + minE || !onFR(Q_S) || normalYAt(x, z) < 0.6) return null;
+    return { x, z, s, y: heightAt(x, z), d: Q_D };
+  };
+  for (let n = 0; n < 2600*q; n++){
+    const p = spot(1.3, 40, 1.7); if (!p) continue;
+    if (inCut(p.x, p.z, 60) && rand() < 0.85) continue;
+    const leafy = rand() < 0.42, hh = (p.d < 9 ? 9 : 12) + rand()*10, k = 0.88 + rand()*0.24; tc.setRGB(k, k, k*0.98);
+    kinds[(leafy ? 0 : 2) + (rand() < 0.5 ? 1 : 0)].add(p.x, p.y - 0.2, p.z, hh*(0.85 + rand()*0.3), hh, rand()*TAU, tc, (rand() - 0.5)*0.06);
+  }
+  kinds.forEach(k => k.build());
+  // shoulder brush
+  const pal = [[0.5, 0.24, 0.15], [0.42, 0.18, 0.13], [0.38, 0.38, 0.17], [0.58, 0.5, 0.31], [0.52, 0.46, 0.15], [0.33, 0.4, 0.16]];
+  const bg = brushGeo(), sh = [3, 8].map(sd => new Scatter(bg, new THREE.MeshLambertMaterial({ map: brushTexture(sd), alphaTest: 0.4 }), { chunk: 200 }));
+  for (let n = 0; n < 15000*q; n++){
+    const p = spot(0.35, 6, 1.3); if (!p) continue;
+    const c = pal[Math.floor(rand()*pal.length)], k = 0.9 + rand()*0.3; tc.setRGB(c[0]*k*1.5, c[1]*k*1.5, c[2]*k*1.5);
+    const sc = 0.6 + Math.pow(rand(), 1.6)*1.3; sh[n & 1].add(p.x, p.y - 0.05, p.z, sc*(1.1 + rand()*0.6), sc*(0.8 + rand()*0.5), rand()*TAU, tc);
+  }
+  sh.forEach(s => s.build());
+}
+
 /* MTB: mossy nurse logs and the big cut stumps left from the old-growth logging days */
 function buildDeadwood(){
   const bark = barkTexture();
@@ -1323,7 +1515,7 @@ function buildDeadwood(){
     const s = rand()*L; trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = 3 + Math.pow(rand(), 1.3)*45;
     const x = T.x - T.dz*off*side, z = T.z + T.dx*off*side, len = 5 + rand()*14, r = 0.22 + rand()*0.4;
     const ang = Math.atan2(T.dz, T.dx) + (rand() - 0.5)*1.4, cx = Math.cos(ang)*len/2, cz = Math.sin(ang)*len/2;
-    if (roadQuery(x + cx, z + cz) < 2.2 || roadQuery(x - cx, z - cz) < 2.2 || roadQuery(x, z) < 2.2) continue;
+    if (roadQuery(x + cx, z + cz) < 2.2 + frClear() || roadQuery(x - cx, z - cz) < 2.2 + frClear() || roadQuery(x, z) < 2.2 + frClear()) continue;
     const y0 = heightAt(x - cx, z - cz), y1 = heightAt(x + cx, z + cz);
     o.position.set(x, (y0 + y1)/2 + r*0.55, z); o.rotation.set(0, -ang, Math.atan2(y1 - y0, len)); o.scale.set(len, r, r); o.updateMatrix(); list.push(o.matrix.clone());
   }
@@ -1337,7 +1529,7 @@ function buildDeadwood(){
   for (let n = 0; n < 1200 && sl.length < 220; n++){
     let x, z; if (n % 2){ const s = rand()*L; trackAt(s); const side = rand() < 0.5 ? -1 : 1, off = 4 + Math.pow(rand(), 1.2)*60; x = T.x - T.dz*off*side; z = T.z + T.dx*off*side; }
     else { x = (rand() - 0.5)*(NEAR_HX*2 - 60); z = (rand() - 0.5)*(NEAR_HZ*2 - 60); }
-    const r = 0.7 + rand()*0.8; if (roadQuery(x, z) < r + 2.5) continue;
+    const r = 0.7 + rand()*0.8; if (roadQuery(x, z) < r + 2.5 + frClear()) continue;
     o.position.set(x, heightAt(x, z) - 0.25, z); o.rotation.set((rand() - 0.5)*0.08, rand()*TAU, (rand() - 0.5)*0.08); o.scale.set(r, 1.2 + rand()*2.4, r); o.updateMatrix(); sl.push(o.matrix.clone());
   }
   const st = new THREE.InstancedMesh(stGeo, stMat, sl.length); sl.forEach((m, i) => st.setMatrixAt(i, m)); st.castShadow = st.receiveShadow = true; st.computeBoundingSphere(); scene.add(st);
@@ -1367,7 +1559,7 @@ function buildFurnitureMTB(){
   // trailhead board on two posts, just right of the trail, plus small km markers
   const postMat = new THREE.MeshStandardMaterial({ color: 0x4f3b2a, roughness: 0.95 });
   trackAt(6); const rx = -T.dz, rz = T.dx;
-  const bx = T.x + rx*2.6, bz = T.z + rz*2.6, by = heightAt(bx, bz);
+  const bx = T.x + rx*4.2, bz = T.z + rz*4.2, by = heightAt(bx, bz);
   for (const sd of [-1, 1]){ const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), postMat); p.position.set(bx + T.dx*0.7*sd, by + 1.0, bz + T.dz*0.7*sd); p.castShadow = true; scene.add(p); }
   const tex = signTexture([{ t: 'RAGING RIVER', s: 92, y: 92 }, { t: 'TRAILHEAD  ·  ' + UN.dist(10400).toFixed(1) + ' ' + UN.distU() + ' LOOP', s: 46, y: 176, w: 600 }], { w: 768, h: 256, bg: '#3b2a1c', fg: '#e9dcc0' });
   const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 0.05), (() => { const f = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }); return [postMat, postMat, postMat, postMat, f, f]; })());
@@ -1375,7 +1567,7 @@ function buildFurnitureMTB(){
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.05, 0.3), postMat); roof.position.set(bx, by + 2.12, bz); roof.rotation.y = board.rotation.y; scene.add(roof);
   const postGeo = new THREE.BoxGeometry(0.09, 1.1, 0.09);
   for (let km = 1; km < L/UN.distM(); km++){
-    trackAt(km*UN.distM()); const x = T.x - T.dz*1.5, z = T.z + T.dx*1.5, y = heightAt(x, z);
+    trackAt(km*UN.distM()); const ko = onFR(km*UN.distM()) ? FR_HW + 0.9 : 1.5, x = T.x - T.dz*ko, z = T.z + T.dx*ko, y = heightAt(x, z);
     const p = new THREE.Mesh(postGeo, postMat); p.position.set(x, y + 0.5, z); p.castShadow = true; scene.add(p);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshStandardMaterial({ map: signTexture([{ t: km + ' ' + UN.distU(), s: 150, y: 132 }], { bg: '#3b2a1c', fg: '#e9dcc0' }), roughness: 0.8, side: THREE.DoubleSide }));
     sg.position.set(x, y + 0.92, z); sg.lookAt(x - T.dx, y + 0.92, z - T.dz); scene.add(sg);
@@ -2015,7 +2207,7 @@ const sim = {
   riderKg: PREFS.rider, bikeKg: MTB ? PREFS.mtb : PREFS.gravel, gain: 0, lastH: null, ftp: 250, CdA0: MTB ? 0.55 : 0.40, rotKg: MTB ? 2.2 : 1.3, eta: 0.975, rho: 1.2,
   CdA: 0, Crr: 0, rough: 0, paused: false, lean: 0, wheelA: 0, jitter: 0, braking: false, src: 'sim'
 };
-const LANE = MTB ? 0 : 1.75;
+const LANE = MTB ? 0.85 : 1.75;   // MTB: the right-hand wheel track of the forest road
 const WB = MTB ? 1.27 : 1.07;   // wheelbase (m): the rear wheel meets each bump this far after the front
 function updateMass(){ sim.riderKg = PREFS.rider; sim.bikeKg = MTB ? PREFS.mtb : PREFS.gravel; sim.CdA = sim.CdA0*Math.pow(sim.riderKg/75, 0.425); }
 updateMass();
@@ -2596,9 +2788,10 @@ window.addEventListener('resize', resize);
 const steps = MTB ? [
   ['Reading the lidar…', buildNearTerrain],
   ['Raising Tiger and Rattlesnake…', buildFarTerrain],
-  ['Cutting singletrack…', () => { buildTrail(); buildFurniture(); }],
+  ['Grading the forest road…', () => { buildForestRoad(); buildTrail(); buildFurniture(); }],
   ['Growing second-growth fir, cedar and hemlock…', buildForest],
   ['Ferns, nurse logs and old stumps…', buildUnderstory],
+  ['Alders, maples and roadside brush…', buildRoadside],
   ['Tuning the suspension…', () => { buildMist(); buildRider(); applyAtmosphere(); }]
 ] : [
   ['Shaping the valley…', buildNearTerrain],
