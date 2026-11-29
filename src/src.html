@@ -115,8 +115,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .unit button{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);background:transparent;border:1px solid var(--faint);padding:9px 9px;cursor:pointer}
 .unit button[aria-pressed="true"]{color:var(--ink);border-color:var(--amber);background:rgba(227,179,90,.12)}
 .wts small{font-size:10.5px;color:var(--dim);letter-spacing:.04em;line-height:1.5;text-align:left}
-.wpop{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.wpop{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
 .wpop input{font-size:14px;padding:6px 7px}
+.urow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 @media (max-width:520px){ .wgrid{grid-template-columns:1fr 1fr} }
 @media (max-width:900px){ .profbox{display:none} }
 @media (max-width:640px){
@@ -155,8 +156,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
   <div class="t" id="loadTitle">GCH · Garage Cycling Hero</div>
   <div class="chooser" id="chooser" hidden>
     <div class="q">Choose your ride</div>
-    <button class="ride" data-mode="gravel"><b>G</b><span>Gravel · Fernwater Loop</span><small>Drop bars. 5.0 km fictional Cascade foothills loop, tarmac with a gravel sector.</small></button>
-    <button class="ride" data-mode="mtb"><b>M</b><span>Mountain bike · Raging River</span><small>Flat bars, full suspension. Climb repeats on the real 5.2 km main climb from your GPX: ride to the summit, then start again at the bottom. Terrain from USGS lidar.</small></button>
+    <button class="ride" data-mode="gravel"><b>G</b><span>Gravel · Fernwater Loop</span><small>Drop bars. <data data-dist="5000"></data> fictional Cascade foothills loop, tarmac with a gravel sector.</small></button>
+    <button class="ride" data-mode="mtb"><b>M</b><span>Mountain bike · Raging River</span><small>Flat bars, full suspension. Climb repeats on the real <data data-dist="5200"></data> main climb from your GPX: ride to the summit, then start again at the bottom. Terrain from USGS lidar.</small></button>
     <button class="ride" data-mode="test"><b>D</b><span>Device test · no 3D</span><small>Pair the trainer and Zwift Click and check power, cadence, speed, resistance and button presses. Loads instantly.</small></button>
     <div class="wts" id="wts">
       <div class="q">Weights for the physics</div>
@@ -164,8 +165,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
         <label>Rider<input id="wRider" type="number" inputmode="decimal" step="0.5" min="20" max="450"></label>
         <label>Gravel bike<input id="wGravel" type="number" inputmode="decimal" step="0.1" min="5" max="70"></label>
         <label>Mountain bike<input id="wMtb" type="number" inputmode="decimal" step="0.1" min="5" max="70"></label>
-        <div class="unit" id="wUnit"><button data-u="lb">lb</button><button data-u="kg">kg</button></div>
       </div>
+      <div class="urow">Units<div class="unit" id="wUnit"><button data-u="imperial">Imperial · mi ft lb</button><button data-u="metric">Metric · km m kg</button></div></div>
       <small>Rider with kit, shoes and helmet. Bikes as ridden, with bottles, bag and tools. Saved on this device, and you can change them mid-ride under Scene.</small>
     </div>
   </div>
@@ -216,8 +217,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
       <button data-v="320" aria-pressed="true">High</button><button data-v="120" aria-pressed="false">Low (faster)</button></div></div>
     <div><div class="k">Weights · <span id="wUnitLbl">lb</span></div><div class="wpop">
       <label>Rider<input id="wRider2" type="number" inputmode="decimal" step="0.5"></label>
-      <label id="wBikeLbl">Bike<input id="wBike2" type="number" inputmode="decimal" step="0.1"></label>
-      <div class="unit" id="wUnit2"><button data-u="lb">lb</button><button data-u="kg">kg</button></div></div></div>
+      <label id="wBikeLbl">Bike<input id="wBike2" type="number" inputmode="decimal" step="0.1"></label></div></div>
+    <div><div class="k">Units</div><div class="seg unit" id="wUnit2"><button data-u="imperial">Imperial (mi, lb)</button><button data-u="metric">Metric (km, kg)</button></div></div>
     <div><div class="k">Trail vibration</div><div class="seg" id="segShake">
       <button data-v="0" aria-pressed="false">Off</button><button data-v="0.5" aria-pressed="false">Low</button><button data-v="1" aria-pressed="true">Normal</button></div></div>
     <div><div class="k">Trainer feel (climbs)</div><div class="seg" id="segFeel">
@@ -239,18 +240,18 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
     <div class="row"><span class="k">CAD</span><span class="val" id="vCad">0<small>RPM</small></span></div>
   </div>
   <div class="core right">
-    <div class="row"><span class="k">DIST</span><span class="val" id="vDist">0.00<small>KM</small></span></div>
-    <div class="row"><span class="k">GAIN</span><span class="val" id="vGain">0<small>M</small></span></div>
+    <div class="row"><span class="k">DIST</span><span class="val" id="vDist">0.00<small>MI</small></span></div>
+    <div class="row"><span class="k">GAIN</span><span class="val" id="vGain">0<small>FT</small></span></div>
   </div>
 
   <div id="extWrap" hidden>
     <div class="ext">
-      <div class="r"><span class="k">Speed</span><span id="vSpd">0.0<small>KM/H</small></span></div>
+      <div class="r"><span class="k">Speed</span><span id="vSpd">0.0<small>MPH</small></span></div>
       <div class="r"><span class="k">Grade</span><span id="vGrade">0.0<small>%</small></span></div>
       <div class="r"><span class="k">Avg pwr</span><span id="vAvg">0<small>W</small></span></div>
-      <div class="r"><span class="k">Avg spd</span><span id="vSpdA">0.0<small>KM/H</small></span></div>
-      <div class="r"><span class="k">Elev</span><span id="vEle">0<small>M</small></span></div>
-      <div class="r"><span class="k" id="kToGo">To line</span><span id="vToGo">0.00<small>KM</small></span></div>
+      <div class="r"><span class="k">Avg spd</span><span id="vSpdA">0.0<small>MPH</small></span></div>
+      <div class="r"><span class="k">Elev</span><span id="vEle">0<small>FT</small></span></div>
+      <div class="r"><span class="k" id="kToGo">To line</span><span id="vToGo">0.00<small>MI</small></span></div>
       <div class="r" id="rRep" hidden><span class="k">Last rep</span><span id="vRep">–</span></div>
       <div class="r" id="rBest" hidden><span class="k">Best rep</span><span id="vBest">–</span></div>
       <div class="r"><span class="k">Time</span><span id="vTime">0:00</span></div>
@@ -272,7 +273,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
   <p class="dsub">No 3D, just the Bluetooth. Pair each device and check the numbers move. <span id="dtBt"></span> <a href="#" id="dtBack">Back to the ride</a></p>
   <section>
     <div class="dh"><h2>Trainer</h2><button id="dtTrn">Pair trainer</button></div>
-    <div class="dnums"><div><b id="dtW">–</b><span>W</span></div><div><b id="dtCad">–</b><span>RPM</span></div><div><b id="dtKph">–</b><span>KM/H</span></div><div><b id="dtN">0</b><span>packets</span></div></div>
+    <div class="dnums"><div><b id="dtW">–</b><span>W</span></div><div><b id="dtCad">–</b><span>RPM</span></div><div><b id="dtKph">–</b><span id="dtKphU">MPH</span></div><div><b id="dtN">0</b><span>packets</span></div></div>
     <div class="draw">raw: <span id="dtRaw">–</span></div>
     <div class="dh"><h2>Resistance (sim grade)</h2></div>
     <div class="dgrades"><button data-g="0">0%</button><button data-g="3">3%</button><button data-g="6">6%</button><button data-g="10">10%</button><button data-g="-3">−3%</button></div>
@@ -316,11 +317,11 @@ function ridged(x, y, o){ let a = .5, f = 1, s = 0; for (let i = 0; i < o; i++){
 /* ---------------- rider prefs: weights (stored in kg) and unit, remembered on this device ---------------- */
 const LB = 0.45359237;
 const PREFS = (() => {
-  const o = { rider: 80, gravel: 9.6, mtb: 16.3, unit: 'lb', shake: 1 };   // defaults: Ari Shafer ~9.6 kg, Sentinel L ~16.3 kg as ridden
+  const o = { rider: 80, gravel: 9.6, mtb: 16.3, unit: 'imperial', shake: 1 };   // defaults: Ari Shafer ~9.6 kg, Sentinel L ~16.3 kg as ridden
   try { const p = JSON.parse(localStorage.getItem('gch.weights') || '{}') || {};
     if (p.rider >= 30 && p.rider <= 200) o.rider = +p.rider;
     for (const k of ['gravel', 'mtb']) if (p[k] >= 5 && p[k] <= 30) o[k] = +p[k];
-    if (p.unit === 'kg' || p.unit === 'lb') o.unit = p.unit;
+    if (p.unit === 'imperial' || p.unit === 'metric') o.unit = p.unit;   // older lb/kg-only values are dropped: imperial is the default
     if (p.shake === 0 || p.shake === 0.5 || p.shake === 1) o.shake = p.shake;
     else if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) o.shake = 0;
   } catch (_){}
@@ -329,20 +330,31 @@ const PREFS = (() => {
 const savePrefs = () => { try { localStorage.setItem('gch.weights', JSON.stringify(PREFS)); } catch (_){} };
 const WLIM = { rider: [30, 200], gravel: [5, 30], mtb: [5, 30] };
 const wFields = [];   // [input, key]
-const fmtW = kg => String(Math.round((PREFS.unit === 'lb' ? kg/LB : kg)*10)/10);
+/* units: one switch for the whole app. Imperial (default) = mph, mi, ft, lb; metric = km/h, km, m, kg. Internals stay SI. */
+const IMP = () => PREFS.unit !== 'metric';
+const UN = {
+  spd: mps => IMP() ? mps*2.2369363 : mps*3.6, spdU: () => IMP() ? 'MPH' : 'KM/H',
+  dist: m => IMP() ? m/1609.344 : m/1000, distU: () => IMP() ? 'MI' : 'KM', distM: () => IMP() ? 1609.344 : 1000,
+  h: m => IMP() ? m*3.28084 : m, hU: () => IMP() ? 'FT' : 'M',
+  wU: () => IMP() ? 'lb' : 'kg'
+};
+const unitHooks = [];   // the ride adds HUD/profile refreshers here
+function refreshUnitText(){ document.querySelectorAll('[data-dist]').forEach(e => e.textContent = UN.dist(+e.dataset.dist).toFixed(1) + ' ' + UN.distU().toLowerCase()); }
+const fmtW = kg => String(Math.round((IMP() ? kg/LB : kg)*10)/10);
 function refreshWeights(){
   wFields.forEach(([el, key]) => { if (document.activeElement !== el) el.value = fmtW(PREFS[key()]); });
   document.querySelectorAll('.unit button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === PREFS.unit)));
-  const u = document.getElementById('wUnitLbl'); if (u) u.textContent = PREFS.unit;
+  const u = document.getElementById('wUnitLbl'); if (u) u.textContent = UN.wU();
+  refreshUnitText();
 }
 let onWeights = () => {};
 function bindWeight(el, key){
   if (!el) return; const k = typeof key === 'function' ? key : () => key; wFields.push([el, k]);
-  const commit = () => { const raw = parseFloat(String(el.value).replace(',', '.')), kg = PREFS.unit === 'lb' ? raw*LB : raw, lim = WLIM[k()];
+  const commit = () => { const raw = parseFloat(String(el.value).replace(',', '.')), kg = IMP() ? raw*LB : raw, lim = WLIM[k()];
     if (isFinite(kg) && kg >= lim[0] && kg <= lim[1]){ PREFS[k()] = Math.round(kg*100)/100; savePrefs(); onWeights(); } };
   el.addEventListener('input', commit); el.addEventListener('blur', () => { el.value = fmtW(PREFS[k()]); refreshWeights(); });
 }
-function bindUnit(box){ if (box) box.querySelectorAll('button').forEach(b => b.onclick = () => { PREFS.unit = b.dataset.u; savePrefs(); wFields.forEach(([el]) => el.blur()); refreshWeights(); }); }
+function bindUnit(box){ if (box) box.querySelectorAll('button').forEach(b => b.onclick = () => { PREFS.unit = b.dataset.u; savePrefs(); wFields.forEach(([el]) => el.blur()); refreshWeights(); unitHooks.forEach(f => f()); }); }
 bindWeight(document.getElementById('wRider'), 'rider'); bindWeight(document.getElementById('wGravel'), 'gravel'); bindWeight(document.getElementById('wMtb'), 'mtb');
 bindUnit(document.getElementById('wUnit')); refreshWeights();
 
@@ -1357,15 +1369,15 @@ function buildFurnitureMTB(){
   trackAt(6); const rx = -T.dz, rz = T.dx;
   const bx = T.x + rx*2.6, bz = T.z + rz*2.6, by = heightAt(bx, bz);
   for (const sd of [-1, 1]){ const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), postMat); p.position.set(bx + T.dx*0.7*sd, by + 1.0, bz + T.dz*0.7*sd); p.castShadow = true; scene.add(p); }
-  const tex = signTexture([{ t: 'RAGING RIVER', s: 92, y: 92 }, { t: 'TRAILHEAD  ·  10.4 KM LOOP', s: 46, y: 176, w: 600 }], { w: 768, h: 256, bg: '#3b2a1c', fg: '#e9dcc0' });
+  const tex = signTexture([{ t: 'RAGING RIVER', s: 92, y: 92 }, { t: 'TRAILHEAD  ·  ' + UN.dist(10400).toFixed(1) + ' ' + UN.distU() + ' LOOP', s: 46, y: 176, w: 600 }], { w: 768, h: 256, bg: '#3b2a1c', fg: '#e9dcc0' });
   const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 0.05), (() => { const f = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }); return [postMat, postMat, postMat, postMat, f, f]; })());
   board.position.set(bx, by + 1.75, bz); board.rotation.y = Math.atan2(-T.dx, -T.dz) - 0.45; board.castShadow = true; scene.add(board);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.05, 0.3), postMat); roof.position.set(bx, by + 2.12, bz); roof.rotation.y = board.rotation.y; scene.add(roof);
   const postGeo = new THREE.BoxGeometry(0.09, 1.1, 0.09);
-  for (let km = 1; km < L/1000; km++){
-    trackAt(km*1000); const x = T.x - T.dz*1.5, z = T.z + T.dx*1.5, y = heightAt(x, z);
+  for (let km = 1; km < L/UN.distM(); km++){
+    trackAt(km*UN.distM()); const x = T.x - T.dz*1.5, z = T.z + T.dx*1.5, y = heightAt(x, z);
     const p = new THREE.Mesh(postGeo, postMat); p.position.set(x, y + 0.5, z); p.castShadow = true; scene.add(p);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshStandardMaterial({ map: signTexture([{ t: km + ' KM', s: 150, y: 132 }], { bg: '#3b2a1c', fg: '#e9dcc0' }), roughness: 0.8, side: THREE.DoubleSide }));
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshStandardMaterial({ map: signTexture([{ t: km + ' ' + UN.distU(), s: 150, y: 132 }], { bg: '#3b2a1c', fg: '#e9dcc0' }), roughness: 0.8, side: THREE.DoubleSide }));
     sg.position.set(x, y + 0.92, z); sg.lookAt(x - T.dx, y + 0.92, z - T.dz); scene.add(sg);
   }
 }
@@ -1382,10 +1394,10 @@ function buildFurniture(){
   const beam = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.25, 0.3), postMat); beam.position.set(T.x, y0 + 6.8, T.z); beam.lookAt(T.x - T.dx, y0 + 6.8, T.z - T.dz); scene.add(beam);
   // km posts on the right shoulder
   const postGeo = new THREE.BoxGeometry(0.1, 1.6, 0.1);
-  for (let km = 1; km <= 4; km++){
-    trackAt(km*1000); const x = T.x - T.dz*5.0, z = T.z + T.dx*5.0, y = heightAt(x, z);
+  for (let km = 1; km*UN.distM() < L - 200; km++){
+    trackAt(km*UN.distM()); const x = T.x - T.dz*5.0, z = T.z + T.dx*5.0, y = heightAt(x, z);
     const p = new THREE.Mesh(postGeo, postMat); p.position.set(x, y + 0.8, z); scene.add(p);
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshStandardMaterial({ map: signTexture([{ t: km + ' KM', s: 150, y: 132 }]), roughness: 0.6, side: THREE.DoubleSide }));
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshStandardMaterial({ map: signTexture([{ t: km + ' ' + UN.distU(), s: 150, y: 132 }]), roughness: 0.6, side: THREE.DoubleSide }));
     s.position.set(x, y + 1.75, z); s.lookAt(x - T.dx, y + 1.75, z - T.dz); scene.add(s);
   }
   // grade warning before the main climb
@@ -2179,20 +2191,20 @@ function updateHud(){
   $('vHr').innerHTML = (hrLive ? hrm.bpm : Math.round(sim.hr)) + '<small>BPM</small>';
   const src = $('hrSrc'), want = hrLive ? 'LIVE' : (hrm.dev ? '...' : 'SIM'); if (src.textContent !== want){ src.textContent = want; src.classList.toggle('live', hrLive); }
   $('vCad').innerHTML = Math.round(sim.cad) + '<small>RPM</small>';
-  $('vDist').innerHTML = (sim.dist/1000).toFixed(2) + '<small>KM</small>';
-  $('vGain').innerHTML = Math.round(sim.gain) + '<small>M</small>';
+  $('vDist').innerHTML = UN.dist(sim.dist).toFixed(2) + '<small>' + UN.distU() + '</small>';
+  $('vGain').innerHTML = Math.round(UN.h(sim.gain)) + '<small>' + UN.hU() + '</small>';
   const ts = Math.floor(sim.time); $('vClock').textContent = pad2(Math.floor(ts/3600)) + ':' + pad2(Math.floor(ts/60)%60) + ':' + pad2(ts%60);
   if (MTB) $('vLapS').textContent = 'REP ' + reps.n + ' · ' + fmtTime(sim.time - reps.start);
   else { const lap = Math.max(1, Math.floor((sim.dist + START_S)/L)); $('vLapS').textContent = 'LAP ' + lap; }
   if (gearsActive()) $('pTarget').textContent = (trn.gear + 1) + ' / ' + GEARS.length; else $('pTarget').textContent = Math.round(sim.auto ? sim.target : sim.user) + ' W';
   if (extOn){
     const gp = sim.grade*100;
-    $('vSpd').innerHTML = (sim.v*3.6).toFixed(1) + '<small>KM/H</small>';
+    $('vSpd').innerHTML = UN.spd(sim.v).toFixed(1) + '<small>' + UN.spdU() + '</small>';
     $('vGrade').innerHTML = (gp < 0 ? '−' : '') + Math.abs(gp).toFixed(1) + '<small>%</small>'; $('vGrade').style.color = gradeColor(sim.grade);
     $('vAvg').innerHTML = Math.round(sim.time > 0 ? sim.workJ/sim.time : 0) + '<small>W</small>';
-    $('vSpdA').innerHTML = (sim.time > 1 ? sim.dist/sim.time*3.6 : 0).toFixed(1) + '<small>KM/H</small>';
-    trackAt(sim.s); $('vEle').innerHTML = Math.round(T.h) + '<small>M</small>';
-    $('vToGo').innerHTML = (((MTB ? CLIMB_END : L) - sim.s)/1000).toFixed(2) + '<small>KM</small>';
+    $('vSpdA').innerHTML = UN.spd(sim.time > 1 ? sim.dist/sim.time : 0).toFixed(1) + '<small>' + UN.spdU() + '</small>';
+    trackAt(sim.s); $('vEle').innerHTML = Math.round(UN.h(T.h)) + '<small>' + UN.hU() + '</small>';
+    $('vToGo').innerHTML = UN.dist((MTB ? CLIMB_END : L) - sim.s).toFixed(2) + '<small>' + UN.distU() + '</small>';
     if (MTB){ $('vRep').textContent = reps.times.length ? fmtTime(reps.times[reps.times.length - 1]) : '–'; $('vBest').textContent = reps.best ? fmtTime(reps.best) : '–'; }
     $('vTime').textContent = fmtTime(sim.time);
     $('vKj').innerHTML = Math.round(sim.workJ/1000) + '<small>KJ</small>';
@@ -2228,8 +2240,8 @@ function drawProfileBg(){
   g.lineWidth = 1.25;
   for (let x = 0; x < w; x++){ g.strokeStyle = gradeColor(gS(x/w*PL)); g.globalAlpha = .85; g.beginPath(); g.moveTo(x, Y(hS(x/w*PL))); g.lineTo(x + 1, Y(hS((x + 1)/w*PL))); g.stroke(); }
   g.globalAlpha = 1; g.fillStyle = 'rgba(236,238,229,.5)'; g.font = '400 9.5px "IBM Plex Mono", monospace'; g.textBaseline = 'top';
-  const kmN = Math.floor(PL/1000);
-  for (let km = 0; km <= kmN; km++){ const x = km*1000/PL*w; g.fillRect(Math.min(x, w - 1), bot + 1, 1, 3); g.textAlign = km === 0 ? 'left' : x > w - 12 ? 'right' : 'center'; g.fillText(km + 'K', x, bot + 4); }
+  const um = UN.distM(), kmN = Math.floor(PL/um), uLbl = IMP() ? 'MI' : 'K';
+  for (let km = 0; km <= kmN; km++){ const x = km*um/PL*w; g.fillRect(Math.min(x, w - 1), bot + 1, 1, 3); g.textAlign = km === 0 ? 'left' : x > w - 16 ? 'right' : 'center'; g.fillText(km + uLbl, x, bot + 4); }
   if (!MTB){ g.fillStyle = 'rgba(196,164,120,.85)'; g.fillRect(GRAVEL[0]/L*w, bot - 1, (GRAVEL[1] - GRAVEL[0])/L*w, 3); }
   profBg = c; profBg.dims = { w, h, dpr, top, bot, lo, hi };
 }
@@ -2596,8 +2608,10 @@ const steps = MTB ? [
   ['Planting sword ferns…', buildUnderstory],
   ['Letting the mist in…', () => { buildMist(); buildRider(); applyAtmosphere(); }]
 ];
-$('routeSub').textContent = MTB ? `CLIMB REPEATS · ${(CLIMB_END/1000).toFixed(1)} KM · +${Math.round(TH[Math.round(CLIMB_END/DS)] - TH[0])} M · AVG ${((TH[Math.round(CLIMB_END/DS)] - TH[0])/CLIMB_END*100).toFixed(1)}% · USGS LIDAR`
-  : `5.0 KM · ${Math.round(climb)} M CLIMB · MAX ${Math.round(maxGrade*100)}% · 0.7 KM GRAVEL · CASCADE FOOTHILLS (FICTIONAL)`;
+function routeSubText(){ const D = m => UN.dist(m).toFixed(1) + ' ' + UN.distU(), H = m => Math.round(UN.h(m)) + ' ' + UN.hU(), cg = TH[Math.round(CLIMB_END/DS)] - TH[0];
+  $('routeSub').textContent = MTB ? `CLIMB REPEATS · ${D(CLIMB_END)} · +${H(cg)} · AVG ${(cg/CLIMB_END*100).toFixed(1)}% · USGS LIDAR`
+    : `${D(5000)} · ${H(climb)} CLIMB · MAX ${Math.round(maxGrade*100)}% · ${D(GRAVEL[1] - GRAVEL[0])} GRAVEL · CASCADE FOOTHILLS (FICTIONAL)`; }
+routeSubText(); unitHooks.push(() => { routeSubText(); profBg = null; updateHud(); });
 let si = 0;
 function nextStep(){
   if (si < steps.length){ $('loadmsg').textContent = steps[si][0]; $('loadbar').style.width = (si/steps.length*100) + '%'; requestAnimationFrame(() => setTimeout(() => { steps[si][1](); si++; nextStep(); }, 16)); return; }
@@ -2657,11 +2671,11 @@ function runTest(){
         log('dtTlog', 'Features: sim mode ' + (ts & (1 << 13) ? 'YES' : 'no') + ', resistance ' + (ts & 4 ? 'YES' : 'no') + ', ERG ' + (ts & 8 ? 'YES' : 'no') + '  [' + hex(f) + ']'); } catch (e){ log('dtTlog', 'Could not read features: ' + e.message); }
       const ibd = await svc.getCharacteristic(U16(0x2ad2));
       ibd.addEventListener('characteristicvaluechanged', e => { const d = e.target.value, f = d.getUint16(0, true); let o = 2; T.n++;
-        if (!(f & 1)){ $t('dtKph').textContent = (d.getUint16(o, true)/100).toFixed(1); o += 2; } if (f & 2) o += 2;
+        if (!(f & 1)){ $t('dtKph').textContent = UN.spd(d.getUint16(o, true)/360).toFixed(1); $t('dtKphU').textContent = UN.spdU(); o += 2; } if (f & 2) o += 2;
         if (f & 4){ $t('dtCad').textContent = Math.round(d.getUint16(o, true)/2); o += 2; } if (f & 8) o += 2; if (f & 16) o += 3; if (f & 32) o += 2;
         if (f & 64){ $t('dtW').textContent = d.getInt16(o, true); o += 2; }
         $t('dtRaw').textContent = hex(d); $t('dtN').textContent = T.n; T.last = performance.now();
-        if (!T.lastLog || T.last - T.lastLog > 10000){ T.lastLog = T.last; log('dtTlog', 'Data: ' + $t('dtW').textContent + ' W, ' + $t('dtCad').textContent + ' rpm, ' + $t('dtKph').textContent + ' km/h'); } });
+        if (!T.lastLog || T.last - T.lastLog > 10000){ T.lastLog = T.last; log('dtTlog', 'Data: ' + $t('dtW').textContent + ' W, ' + $t('dtCad').textContent + ' rpm, ' + $t('dtKph').textContent + ' ' + UN.spdU().toLowerCase()); } });
       await ibd.startNotifications(); log('dtTlog', 'Live data on. Pedal and watch the numbers.');
       const c = await svc.getCharacteristic(U16(0x2ad9));
       c.addEventListener('characteristicvaluechanged', e => { const d = e.target.value; if (d.getUint8(0) !== 0x80) return; const op = d.getUint8(1), r = d.getUint8(2);
